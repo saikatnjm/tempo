@@ -82,3 +82,9 @@ a.card:hover { border-color: rgba(255, 255, 255, .25); }
 a.card p { margin: 0; color: var(--muted); font-size: 15px; }
 
 footer { color: var(--muted); font-size: 15px; padding: 36px 0 60px; border-top: 1px solid var(--line); text-align: center; }
+
+/* Guides (tools/articles) */
+pre { background: #0c0c0e; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; overflow-x: auto; font-size: 15px; line-height: 1.5; margin: 8px 0 16px; }
+.article p, .article li { max-width: 760px; }
+.article h3 { font-size: 19px; margin: 22px 0 6px; }
+.note { color: var(--muted); font-size: 15px; }

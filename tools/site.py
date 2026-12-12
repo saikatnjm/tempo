@@ -16,6 +16,7 @@ Every figure in the texts comes from `make bench` (see the README, "Light by des
 they change there, change them here.
 """
 import html
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -356,6 +357,19 @@ PAGES = [
     },
 ]
 
+def load_articles():
+    """Guides: one module per guide in tools/articles/, each defining ARTICLE (see _schema.md)."""
+    found = []
+    for path in sorted((ROOT / 'tools' / 'articles').glob('*.py')):
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        found.append(module.ARTICLE)
+    return sorted(found, key=lambda a: a.get('order', 99))
+
+
+ARTICLES = load_articles()
+
 HOME_KEYWORD_LINKS = [(p['slug'], p['name']) for p in PAGES]
 
 
@@ -445,6 +459,7 @@ def page_html(page):
     others = '\n'.join(
         f'    <a class="card" href="{p["slug"]}.html"><h3>{p["name"]}</h3><p>{html.escape(p["teaser"])}</p></a>'
         for p in PAGES if p is not page)
+    guide_links = ' ·\n  '.join(f'<a href="{a["slug"]}.html">{a["name"]}</a>' for a in ARTICLES)
     crumbs = {
         '@type': 'BreadcrumbList',
         'itemListElement': [
@@ -536,6 +551,102 @@ def page_html(page):
   <a href="{REPO}">Source</a> ·
   <a href="install.html#versions">All versions</a> ·
   <a href="{REPO}/issues">Report a problem</a><br>
+  Guides: {guide_links}<br>
+  Free software under the GPL-3.0-or-later licence. Not affiliated with or endorsed by the GNOME Foundation.
+</footer>
+</body>
+</html>
+'''
+
+
+def article_html(art):
+    url = f"{SITE}{art['slug']}.html"
+    nav = '\n  '.join('<a href="{}.html">{}</a>'.format(p['slug'], p['name']) for p in PAGES)
+    sections = '\n\n'.join(
+        f'<section class="article" id="{sid}">\n  <h2>{h2}</h2>\n{body.strip()}\n</section>'
+        for sid, h2, body in art['sections'])
+    questions = '\n'.join(
+        f'  <details><summary>{html.escape(q)}</summary><p>{html.escape(a)}</p></details>'
+        for q, a in art['faq'])
+    by_slug = {p['slug']: p for p in PAGES + ARTICLES}
+    others = '\n'.join(
+        f'    <a class="card" href="{s}.html"><h3>{by_slug[s]["name"]}</h3><p>{html.escape(by_slug[s]["teaser"])}</p></a>'
+        for s in art['related'])
+    guides = ' ·\n  '.join(f'<a href="{a["slug"]}.html">{a["name"]}</a>' for a in ARTICLES if a is not art)
+    crumbs = {
+        '@type': 'BreadcrumbList',
+        'itemListElement': [
+            {'@type': 'ListItem', 'position': 1, 'name': 'Tempo', 'item': SITE},
+            {'@type': 'ListItem', 'position': 2, 'name': 'Guides', 'item': f'{SITE}#guides'},
+            {'@type': 'ListItem', 'position': 3, 'name': art['name'], 'item': url},
+        ],
+    }
+    article = {
+        '@type': 'TechArticle', 'headline': art['h1'], 'description': art['description'],
+        'url': url, 'datePublished': art['published'], 'dateModified': art['updated'],
+        'image': f'{SITE}assets/social-card.png',
+        'author': {'@type': 'Person', 'name': 'saikatnjm', 'url': 'https://github.com/saikatnjm'},
+        'about': {'@type': 'SoftwareApplication', 'name': 'Tempo', 'url': SITE},
+    }
+    figure_html = figure(*art['figure'], lazy=False) if art.get('figure') else ''
+    return f'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{head_tags(art['title'], art['description'], url).replace('content="website"', 'content="article"')}
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/site.css">
+{json_block(article, crumbs, faq_data(art['faq']))}
+</head>
+<body>
+<!-- Made by tools/site.py from tools/articles/. Change the texts there, not here. -->
+<div class="wrap">
+<nav aria-label="Tempo">
+  <img src="assets/logo.svg" alt="" width="34" height="34">
+  <a class="home" href="./">Tempo</a>
+  {nav}
+  <a href="install.html">Install</a>
+</nav>
+<p class="crumbs"><a href="./">Tempo</a> › <a href="./#guides">Guides</a> › {art['name']}</p>
+
+<h1>{art['h1']}</h1>
+<p class="lead">{art['lead']}</p>
+<p class="note">Updated {art['updated']}</p>
+{figure_html}
+
+{sections}
+
+<section class="article" id="tempo">
+  <h2>{art['tempo_h2']}</h2>
+  <p>{art['tempo_text']}</p>
+  <div class="buttons">
+    <a class="button primary" href="{DOWNLOAD_NEW}">Download for GNOME 45+</a>
+    <a class="button" href="{DOWNLOAD_OLD}">GNOME 42, 43 and 44</a>
+    <a class="button" href="install.html">Install guide</a>
+  </div>
+</section>
+
+<section>
+  <h2>Questions</h2>
+{questions}
+</section>
+
+<section>
+  <h2>Read next</h2>
+  <div class="grid">
+{others}
+  </div>
+  <p class="note">More guides: {guides}</p>
+</section>
+</div>
+
+<footer class="wrap">
+  <a href="./">Tempo</a> ·
+  <a href="install.html">Install</a> ·
+  <a href="install.html#uninstall">Uninstall</a> ·
+  <a href="{REPO}">Source</a> ·
+  <a href="{REPO}/issues">Report a problem</a><br>
   Free software under the GPL-3.0-or-later licence. Not affiliated with or endorsed by the GNOME Foundation.
 </footer>
 </body>
@@ -560,13 +671,22 @@ def refresh_home():
     if start not in text or end not in text:
         raise SystemExit('index.html: the SEO:START and SEO:END marks are missing')
     text = text[:text.index(start) + len(start)] + '\n' + block + '\n' + text[text.index(end):]
+    cards = '\n'.join(
+        f'    <a class="card" href="{a["slug"]}.html"><h3>{a["name"]}</h3><p>{html.escape(a["teaser"])}</p></a>'
+        for a in ARTICLES)
+    start, end = '<!-- GUIDES:START -->', '<!-- GUIDES:END -->'
+    if start not in text or end not in text:
+        raise SystemExit('index.html: the GUIDES:START and GUIDES:END marks are missing')
+    text = (text[:text.index(start) + len(start)] + '\n  <div class="grid">\n' + cards
+            + '\n  </div>\n' + text[text.index(end):])
     path.write_text(text)
     return len(pairs)
 
 
 def sitemap():
-    urls = [SITE, f'{SITE}install.html'] + [f"{SITE}{p['slug']}.html" for p in PAGES]
-    body = '\n'.join(f'  <url><loc>{u}</loc><lastmod>{UPDATED}</lastmod></url>' for u in urls)
+    urls = [(u, UPDATED) for u in [SITE, f'{SITE}install.html'] + [f"{SITE}{p['slug']}.html" for p in PAGES]]
+    urls += [(f"{SITE}{a['slug']}.html", a['updated']) for a in ARTICLES]
+    body = '\n'.join(f'  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>' for u, d in urls)
     (DOCS / 'sitemap.xml').write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -578,6 +698,9 @@ def main():
     for page in PAGES:
         (DOCS / f"{page['slug']}.html").write_text(page_html(page))
         print(f"docs/{page['slug']}.html")
+    for art in ARTICLES:
+        (DOCS / f"{art['slug']}.html").write_text(article_html(art))
+        print(f"docs/{art['slug']}.html")
     print(f'index.html: search-engine data refreshed from {refresh_home()} questions')
     print(f'docs/sitemap.xml: {sitemap()} pages')
 
